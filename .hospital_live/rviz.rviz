@@ -1,0 +1,33 @@
+# RViz for the live sim stack: docker exec -d rob7_sim rviz2 -d /rob7/.hospital_live/rviz.rviz
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Fixed Frame: map
+    Frame Rate: 15
+  Displays:
+    - {Class: rviz_default_plugins/Grid, Name: Grid, Enabled: true, Cell Size: 1, Plane Cell Count: 60}
+    - {Class: rviz_default_plugins/Map, Name: Map, Enabled: true, Alpha: 0.9, Topic: {Value: /map, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/Map, Name: Global costmap., Enabled: true, Alpha: 0.35, Color Scheme: costmap, Topic: {Value: /global_costmap/costmap, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/Map, Name: Local costmap, Enabled: true, Alpha: 0.6, Color Scheme: costmap, Topic: {Value: /local_costmap/costmap, Durability Policy: Volatile, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/Map, Name: Room walls, Enabled: false, Alpha: 0.8, Topic: {Value: /room_segmentation/walls, Durability Policy: Transient Local, Reliability Policy: Reliable}}
+    - {Class: rviz_default_plugins/PointCloud2, Name: Lidar, Enabled: true, Size (Pixels): 2, Color Transformer: AxisColor, Axis: Z, Decay Time: 0, Topic: {Value: /lidar_points, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/Path, Name: Global plan, Enabled: true, Color: 0; 255; 0, Line Style: Billboards, Line Width: 0.06, Topic: {Value: /plan}}
+    - {Class: rviz_default_plugins/Path, Name: Smoothed plan, Enabled: false, Color: 255; 170; 0, Line Style: Billboards, Line Width: 0.06, Topic: {Value: /plan_smoothed}}
+    - {Class: rviz_default_plugins/Polygon, Name: Robot footprint, Enabled: true, Color: 255; 0; 255, Topic: {Value: /local_costmap/published_footprint}}
+    - {Class: rviz_default_plugins/Odometry, Name: Odometry, Enabled: true, Keep: 1, Topic: {Value: /odom, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/PoseStamped, Name: Frontier goal, Enabled: true, Topic: {Value: /goal_pose}}
+    - {Class: rviz_default_plugins/TF, Name: TF, Enabled: true, Show Names: false, Marker Scale: 0.8}
+    - {Class: rviz_default_plugins/Image, Name: Camera, Enabled: true, Topic: {Value: /camera/color/image_raw, Reliability Policy: Best Effort}}
+    - {Class: rviz_default_plugins/Image, Name: Room segmentation, Enabled: true, Topic: {Value: /room_segmentation/preview, Reliability Policy: Reliable}}
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 22
+      Target Frame: <Fixed Frame>
+      Value: TopDownOrtho (rviz_default_plugins)

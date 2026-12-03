@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>rob7_bringup</name>
+  <version>0.1.0</version>
+  <description>Single launch file for the simulator, the real robot and both AI pipelines.</description>
+  <maintainer email="burgerbdd@gmail.com">rob7</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>robot_task_handler</exec_depend>
+  <exec_depend>qwen_voice_manager</exec_depend>
+  <exec_depend>x30_task_executor</exec_depend>
+  <exec_depend>x30_sim</exec_depend>
+  <exec_depend>x30_navigation</exec_depend>
+  <exec_depend>x30_observation_client</exec_depend>
+  <exec_depend>rob7_scene_graph</exec_depend>
+  <exec_depend>rob7_sysnav_bridge</exec_depend>
+  <exec_depend>rob7_msgs</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>reach_module</exec_depend>
+  <exec_depend>teach_module</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

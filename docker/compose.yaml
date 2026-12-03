@@ -1,0 +1,38 @@
+# Simulator + the whole stack in one container. From the repository root:
+#   docker compose -f docker/compose.yaml build
+#   docker compose -f docker/compose.yaml run --rm sim bash         # then: ros2 launch rob7_bringup rob7.launch.py
+# Optional overlays: docker/sim/docker-compose.gui.yaml (Gazebo window), docker/sim/docker-compose.audio.yaml (microphone).
+name: rob7
+services:
+  sim:
+    image: rob7-sim:jazzy
+    build:
+      context: ..
+      dockerfile: docker/sim/Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+        BUILD_JOBS: ${BUILD_JOBS:-4}
+    container_name: rob7_sim
+    init: true
+    stdin_open: true
+    tty: true
+    shm_size: 2gb
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-10}
+      CYCLONEDDS_URI: file:///etc/cyclonedds.xml
+      LP_NUM_THREADS: ${RENDER_THREADS:-4}
+      X30_BUILD_JOBS: ${BUILD_JOBS:-4}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-http://host.docker.internal:8010/v1}
+      QWEN_MODEL: ${QWEN_MODEL:-qwen3-vl}
+    volumes:
+      - ./sim/cyclonedds.xml:/etc/cyclonedds.xml:ro
+      - ..:/rob7
+      - ../src:/ws/src
+      - build:/ws/build
+      - install:/ws/install
+      - log:/ws/log
+volumes:
+  build:
+  install:
+  log:

@@ -1,0 +1,14 @@
+sysnav_input_bridge:
+  ros__parameters:
+    # For a mapper/converter that ALREADY publishes both observed state clouds.
+    # It does not decode OctoMap messages or invent free space from obstacle hits.
+    use_sim_time: false
+    input_mode: cloud_pair
+    input_occupied_topic: /mapping/occupied_cloud
+    input_free_topic: /mapping/freespace_cloud
+    max_pair_skew_s: 0.1
+    lidar_topic: /lidar_points
+    odom_topic: /odom
+    target_frame: map
+    base_frame: base_link
+    input_reliability: best_effort

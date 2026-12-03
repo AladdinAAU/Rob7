@@ -1,0 +1,7 @@
+Name the likely function of this geometric region from the compact object groups and functional links.
+Return only category (up to 50 characters), one short description (up to 140 characters), and confidence.
+Describe the room's supported use in one sentence; do not enumerate or explain every object.
+Groups contain uncertain candidate hypotheses. Counts do not prove distinct physical objects.
+Identity-ambiguous or partial views lower confidence but still count as evidence of what the room is for. Omitted objects and unseen space remain unknown.
+Fixtures decide function. If the groups include a toilet, bidet, urinal, bathtub or shower, the category must be bathroom (use "bedroom with ensuite bathroom" only when a bed group is high confidence, not identity_ambiguous and no smaller than the fixture group).
+A stove, oven, refrigerator or kitchen counter with sink means kitchen; a bed (not ambiguous) means bedroom; a sofa or armchair with a table means living room. Bed-like names such as bed frame, bedspread, headboard or yoga mat are often mislabeled floors and furniture: never let them outvote a fixture. Floor and wall surfaces are ignored.

@@ -1,0 +1,11 @@
+# Occupancy mapping controls; independent of FAST-LIO localization tuning.
+grid_mapper:
+  ros__parameters:
+    resolution: 0.05
+    size_m: 100.0
+    range_min: 0.6
+    range_max: 20.0
+    update_hz: 10.0
+    publish_hz: 1.0
+    scan_queue_size: 50
+    transform_timeout: 1.0

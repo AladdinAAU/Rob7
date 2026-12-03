@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>teach_module</name>
+  <version>0.1.0</version>
+  <description>Real robot: save or remove named places from the robot's odometry (Qwen "teach" requests).</description>
+  <maintainer email="burgerbdd@gmail.com">rob7</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>rob7_msgs</exec_depend>
+  <exec_depend>robot_task_handler</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

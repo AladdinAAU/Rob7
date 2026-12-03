@@ -1,0 +1,71 @@
+{
+  "schema_version": 3,
+  "binding": {
+    "clock_domain": "ros_sim",
+    "clock_epoch": "hm3d_remap_20261111T075231Z_clock",
+    "localization_revision": "ideal_sim_odom_start_origin",
+    "map_epoch": "hm3d_remap_20261111T075231Z",
+    "map_id": "hm3d_rsggHU7g7dh",
+    "robot_id": "hm3d_sim"
+  },
+  "revision": 419,
+  "objects": {
+    "1": {
+      "crop_blobs": [
+        "ea7c7365f4c4ed5319670770b2349fc03674790e2d06217fe84c12cd9b600b3e"
+      ],
+      "crop_observations": [
+        {
+          "blob": "ea7c7365f4c4ed5319670770b2349fc03674790e2d06217fe84c12cd9b600b3e",
+          "box_xyxy": [
+            418,
+            210,
+            578,
+            314
+          ],
+          "frame_blob": "fffa28afdfe5960fd2f6b470ccdc073966521cad8522d1ec9315dbc079537492",
+          "observation_id": "hm3d_sim/47422359070f4034819862b94d978e3d/39",
+          "stamp_ns": 832400000000
+        }
+      ],
+      "detector_label": "stairs",
+      "dynamic": false,
+      "geometry_revision": 26,
+      "historical": true,
+      "id": 1,
+      "moving": false,
+      "n_obs": 26,
+      "position": [
+        -0.7502296954955449,
+        6.583522728594569,
+        -0.7450873980478582
+      ],
+      "position_source": "lidar_visible_surface",
+      "region_id": null,
+      "size": [
+        1.0814517805231507,
+        2.2065435012107972,
+        0.3600111413002016
+      ],
+      "upstream_ambiguous": true,
+      "upstream_status": "historical",
+      "visual_description": {
+        "attributes": [
+          "wooden",
+          "light brown",
+          "multiple steps"
+        ],
+        "category": "stairs",
+        "confidence": "high",
+        "description": "A set of light brown wooden stairs with visible risers and treads.",
+        "evidence_blob": "ea7c7365f4c4ed5319670770b2349fc03674790e2d06217fe84c12cd9b600b3e",
+        "extent": "partial",
+        "identity_ambiguous": true,
+        "request_id": "describe:079dd80055b5ccf7606d29c10ee8f52e087a2087e9431103e54a4656c7dd9969",
+        "status": "hypothesis"
+      }
+    }
+  },
+  "edges": {},
+  "viewpoints": {}
+}

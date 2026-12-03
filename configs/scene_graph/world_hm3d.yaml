@@ -1,0 +1,99 @@
+# One configuration for brain.launch.py. Copy and edit for each new world.
+# memory_root and use_sim_time are shared launch arguments.
+# The existing simulator, mapper and object-memory producer run separately.
+
+room_segmentation:
+  ros__parameters:
+    use_sim_time: true
+    map_topic: /remap/map
+    lidar_topic: /lidar_points
+    target_frame: map
+    scan_period_s: 1.0
+    point_stride: 4
+    max_voxels: 250000
+    voxel_xy_m: 0.05
+    voxel_z_m: 0.1
+    update_period_s: 2.0
+    max_height_cells: 30000000
+    max_input_points: 2000000
+    max_message_age_s: 2.0
+    tf_wait_s: 1.0
+    max_map_cells: 500000
+    confirm_updates: 3
+    id_match_iou: 0.3
+    output_dir: ~/.ros/room_segmentation
+    min_scan_support: 2
+    min_height_bins: 10
+    # REQUIRED: floor height in the new world map frame; 0 is only a template.
+    floor_z: -0.5088227892617511  # HM3D 00805 map_floor_z (world_selection.json)
+    wall_min_above_floor: 0.85
+    wall_max_above_floor: 2.05
+    support_window_m: 0.15
+    wall_close_m: 0.1
+    wall_dilate_m: 0.05
+    footprint_close_m: 0.15
+    max_hole_m2: 1.0
+    envelope_close_m: 0.6
+    min_domain_m2: 2.0
+    neck_radius_m: 0.45
+    min_core_m2: 1.5
+
+scene_graph:
+  ros__parameters:
+    use_sim_time: true
+    # REQUIRED: copy the exact six-field binding from the CURRENT memory snapshot.
+    # Choose a new map_epoch/clock_epoch, memory store and output for a new world.
+    binding_json: ''
+    output_dir: ''
+    # Directory containing CURRENT.json, snapshots/, frames/, crops/ (not its parent).
+    memory_root: ''
+    poll_period_s: 1.0
+    regions_topic: /room_segmentation/regions
+    labels_topic: /room_segmentation/labels
+    observations_topic: /scene_graph/observations
+    state_topic: /scene_graph/state
+    describe_topic: /scene_graph/describe_room
+    result_topic: /scene_graph/semantic_result
+    diagnostics_topic: /scene_graph/diagnostics
+    enrich_topic: /scene_graph/enrich
+    enrich_automatically: true
+    enrichment_period_s: 3.0
+    region_enrichment_period_s: 30.0
+    relation_neighbors: 2
+    relation_max_distance_m: 3.0
+    relation_geometry_tolerance_m: 0.15
+    agent_timeout_s: 20.0
+    task_timeout_s: 300.0
+    task_reasoning_budget_s: 15.0
+    task_max_region_pages: 3
+    agent_history_turns: 3
+    qwen_enabled: false
+    qwen_base_url: ''
+    qwen_endpoint_file: ''
+    qwen_model: qwen3-vl
+    qwen_timeout_s: 10.0
+    qwen_max_tokens: 192
+    qwen_image_size: 448
+
+scene_graph_viewer:
+  ros__parameters:
+    enrich_topic: /scene_graph/enrich
+    port: 8133
+    http_bind_address: 0.0.0.0  # reachable through the published port
+    memory_root: ''
+    state_topic: /scene_graph/state
+    describe_topic: /scene_graph/describe_room
+    result_topic: /scene_graph/semantic_result
+
+scene_graph_navigator:
+  ros__parameters:
+    enable_motion: false
+    use_model: true
+    output_dir: ''
+    map_topic: /remap/map
+    instruction_topic: /scene_graph/navigate_instruction
+    stand_off_m: 1.0
+    robot_clearance_m: 0.4
+    max_map_age_s: 5.0
+    qwen_base_url: ''
+    qwen_endpoint_file: ''

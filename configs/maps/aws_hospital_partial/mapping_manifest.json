@@ -1,0 +1,19 @@
+{
+  "pose_source": "ideal simulated /odom transformed into the original hospital spawn frame; resumed sessions retain that map frame",
+  "odometry_noise": 0.0,
+  "map_data": "live LiDAR scans integrated by GridMapper; isolated close speckles removed",
+  "close_speckle_filter": {
+    "range_below_m": 1.0,
+    "neighbor_radius_m": 0.08,
+    "minimum_points_including_self": 4
+  },
+  "reference_image_usage": "route planning and coverage audit only",
+  "spawn_world_xy": [
+    0.93,
+    11.48
+  ],
+  "spawn_yaw": 0.0,
+  "navigation_localization": "sim_odom from the original spawn, or AMCL; this is not a FAST-LIO-qualified map",
+  "completion": "partial; stopped at owner's request",
+  "coverage_observed": 0.4200796689484472
+}

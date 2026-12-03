@@ -1,0 +1,30 @@
+sysnav_input_bridge:
+  ros__parameters:
+    # TEMPLATE: verify the topic types and TF names on the robot before using.
+    # Defaults below match common Nav2 naming; they are not a captured robot setup.
+    use_sim_time: false
+    input_mode: nav2_voxel_grid
+    voxel_topic: /local_costmap/voxel_grid
+    expected_voxel_frame: odom
+    # PointCloud2 only. /livox/lidar may be CustomMsg; inspect its actual type.
+    # If using an already registered PointCloud2, enter that topic and its frame.
+    lidar_topic: /lidar_points
+    expected_lidar_frame: ""
+    odom_topic: /odom
+    target_frame: map
+    base_frame: base_link
+    occupied_topic: /sysnav_inputs/occupied_cloud
+    free_topic: /sysnav_inputs/freespace_cloud
+    registered_scan_topic: /sysnav_inputs/registered_scan
+    state_estimation_topic: /sysnav_inputs/state_estimation
+    diagnostics_topic: /sysnav_inputs/diagnostics
+    input_reliability: best_effort
+    voxel_durability: volatile
+    tf_wait_s: 1.0
+    tf_cache_s: 10.0
+    max_message_age_s: 2.0
+    future_tolerance_s: 0.1
+    queue_size: 3
+    max_voxels: 2000000
+    max_output_points: 500000
+    max_lidar_points: 2000000

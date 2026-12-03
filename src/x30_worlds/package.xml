@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>x30_worlds</name>
+  <version>0.1.0</version>
+  <description>Gazebo Harmonic worlds, models and ground-truth data (procedural indoor worlds, AWS RoboMaker worlds, imported scans) for X30 VLN trials.</description>
+  <maintainer email="burgerbdd@gmail.com">burgerbdd</maintainer>
+  <license>MIT-0 (code and generated worlds); third-party assets keep their own licences and attribution files</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,8 @@
+# Adds the HM3D minival scans for WORLD=hm3d_*; launch.sh includes this file when HM3D_DIR is set.
+services:
+  sim:
+    volumes:
+      - type: bind
+        source: ${HM3D_DIR:?}
+        target: /hm3d
+        read_only: true

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>qwen_voice_manager</name>
+  <version>0.1.0</version>
+  <description>Voice/text to Qwen JSON task commands.</description>
+  <maintainer email="maintainer@example.com">ROB7</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>robot_task_handler</exec_depend>
+  <!-- Python-only deps with no rosdep key (openai, RealtimeSTT, pvporcupine, torch) are pip-installed from
+       requirements-voice.txt by docker/Dockerfile. -->
+  <test_depend>rob7_msgs</test_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

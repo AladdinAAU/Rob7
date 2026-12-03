@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>x30_observation_client</name><version>0.1.0</version>
+  <description>Bounded acquisition-only client for offboard semantic memory</description>
+  <maintainer email="maintainer@example.invalid">Project owner</maintainer>
+  <license>Proprietary</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend><exec_depend>x30_object_memory</exec_depend><exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend><exec_depend>python3-pil</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

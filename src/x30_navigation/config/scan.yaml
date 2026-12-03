@@ -1,0 +1,20 @@
+# 3D lidar cloud -> 2D scan for SLAM Toolbox, AMCL, the costmaps and the collision monitor.
+# base_link is 0.509 m above the floor in the kinematic stand. Keep obstacles from about 0.11 m above the floor.
+# The robot is only about 0.56 m tall, so anything above ~0.66 m over the floor (tabletops, shelves, door headers) is walk-under
+# space, not an obstacle. The band stops at 0.15 m above the body (was 1.2): with the wide band that clutter merged into solid
+# blocks and sealed every doorway. The lidar looks from -7 to +52 deg, so only the lowest rings fall in the band: walls are seen
+# out to about 6 m, not 20.
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_link
+    transform_tolerance: 0.1
+    min_height: -0.32            # 0.19 m above the floor (was 0.11): small clutter, cables, rug edges and floor-grazing returns no longer mark obstacles
+    max_height: 0.15
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.00436     # 0.25 deg
+    scan_time: 0.1
+    range_min: 0.6               # skips the robot's own legs and body (returns at 0.47-0.55 m) and the sim's "no return" points
+    range_max: 20.0
+    use_inf: true
+    inf_epsilon: 1.0

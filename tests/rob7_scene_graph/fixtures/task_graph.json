@@ -1,0 +1,180 @@
+{
+  "schema_version": 3,
+  "binding": {
+    "robot_id": "offline-test",
+    "map_id": "offline-test",
+    "map_epoch": "offline-test",
+    "localization_revision": "offline-test",
+    "clock_domain": "offline-test",
+    "clock_epoch": "offline-test"
+  },
+  "revision": 7,
+  "geometry": {
+    "revision": 1
+  },
+  "objects": {
+    "1": {
+      "id": 1,
+      "detector_label": "chair",
+      "geometry_revision": 1,
+      "position": [
+        1,
+        0,
+        0
+      ],
+      "historical": false,
+      "upstream_ambiguous": false,
+      "crop_blobs": [
+        "1111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "crop_observations": [
+        {
+          "blob": "1111111111111111111111111111111111111111111111111111111111111111",
+          "frame_blob": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "visual_description": {
+        "category": "chair",
+        "attributes": [],
+        "status": "hypothesis",
+        "confidence": "medium",
+        "evidence_blob": "1111111111111111111111111111111111111111111111111111111111111111",
+        "request_id": "describe:1"
+      }
+    },
+    "2": {
+      "id": 2,
+      "detector_label": "table",
+      "geometry_revision": 1,
+      "position": [
+        2,
+        0,
+        0
+      ],
+      "historical": false,
+      "upstream_ambiguous": false,
+      "crop_blobs": [
+        "2222222222222222222222222222222222222222222222222222222222222222"
+      ],
+      "crop_observations": [
+        {
+          "blob": "2222222222222222222222222222222222222222222222222222222222222222",
+          "frame_blob": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "visual_description": {
+        "category": "table",
+        "attributes": [],
+        "status": "hypothesis",
+        "confidence": "medium",
+        "evidence_blob": "2222222222222222222222222222222222222222222222222222222222222222",
+        "request_id": "describe:2"
+      }
+    },
+    "3": {
+      "id": 3,
+      "detector_label": "chair",
+      "geometry_revision": 1,
+      "position": [
+        3,
+        0,
+        0
+      ],
+      "historical": false,
+      "upstream_ambiguous": false,
+      "crop_blobs": [
+        "3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "crop_observations": [
+        {
+          "blob": "3333333333333333333333333333333333333333333333333333333333333333",
+          "frame_blob": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        }
+      ],
+      "visual_description": {
+        "category": "chair",
+        "attributes": [],
+        "status": "hypothesis",
+        "confidence": "medium",
+        "evidence_blob": "3333333333333333333333333333333333333333333333333333333333333333",
+        "request_id": "describe:3"
+      }
+    }
+  },
+  "viewpoints": {
+    "view": {
+      "frame_blob": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "observed_object_revisions": {
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "object_boxes": {
+        "1": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "2": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "3": [
+          0,
+          0,
+          10,
+          10
+        ]
+      }
+    }
+  },
+  "edges": {
+    "beside": {
+      "subject": "object:1",
+      "target": "object:2",
+      "predicate": "beside",
+      "edge_type": "object_object",
+      "status": "hypothesis",
+      "confidence": "medium",
+      "object_revisions": {
+        "1": 1,
+        "2": 1
+      },
+      "evidence_ids": [
+        "viewpoint:view"
+      ],
+      "evidence_blobs": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      ],
+      "description_request_ids": [
+        "describe:1",
+        "describe:2"
+      ]
+    },
+    "on": {
+      "subject": "object:1",
+      "target": "object:2",
+      "predicate": "on",
+      "edge_type": "object_object",
+      "status": "hypothesis",
+      "confidence": "medium",
+      "object_revisions": {
+        "1": 1,
+        "2": 1
+      },
+      "evidence_ids": [
+        "viewpoint:view"
+      ],
+      "evidence_blobs": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      ],
+      "description_request_ids": [
+        "describe:1",
+        "describe:2"
+      ]
+    }
+  }
+}

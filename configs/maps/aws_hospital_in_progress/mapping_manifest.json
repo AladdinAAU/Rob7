@@ -1,0 +1,12 @@
+{
+  "pose_source": "/odom, map->odom identity",
+  "odometry_noise": 0.0,
+  "map_data": "live LiDAR scans integrated by GridMapper",
+  "reference_image_usage": "route planning and coverage audit only",
+  "spawn_world_xy": [
+    0.93,
+    11.48
+  ],
+  "spawn_yaw": 0.0,
+  "navigation_localization": "amcl; this is not a FAST-LIO-qualified map"
+}

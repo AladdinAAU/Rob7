@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Rob7 scene graph</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #10151e;
+      color: #e4eaf4;
+      font: 14px system-ui;
+    }
+    header {
+      padding: 16px 22px;
+      border-bottom: 1px solid #344056;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    h2 { overflow-wrap: anywhere; }
+    h1 {
+      font-size: 19px;
+      margin: 0;
+    }
+    button,
+    input {
+      background: #202c40;
+      color: inherit;
+      border: 1px solid #52627e;
+      border-radius: 5px;
+      padding: 8px;
+    }
+    button {
+      cursor: pointer;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      grid-template-rows: minmax(0, 1fr);
+      height: calc(100vh - 70px);
+    }
+    section {
+      min-width: 0;
+      min-height: 0;
+    }
+    aside {
+      min-height: 0;
+      padding: 18px;
+      overflow: auto;
+      border-left: 1px solid #344056;
+    }
+    canvas {
+      width: 100%;
+      height: 64%;
+      display: block;
+    }
+    #records {
+      height: 36%;
+      overflow: auto;
+      padding: 8px 16px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      table-layout: fixed;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 6px;
+      border-bottom: 1px solid #263248;
+      overflow-wrap: anywhere;
+      vertical-align: top;
+    }
+    th:first-child {
+      width: 10%;
+    }
+    th:nth-child(2) {
+      width: 22%;
+    }
+    th:nth-child(3) {
+      width: 28%;
+    }
+    th:nth-child(4) {
+      width: 16%;
+    }
+    th:nth-child(5) {
+      width: 24%;
+    }
+    tr {
+      cursor: pointer;
+    }
+    tr:hover {
+      background: #243049;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+    }
+    img {
+      max-width: 100%;
+      border-radius: 6px;
+      margin: 6px 0;
+    }
+    small {
+      color: #a8b8d0;
+    }
+    #status {
+      margin-left: auto;
+    }
+    #search {
+      width: 200px;
+    }
+    .legend {
+      padding: 8px 16px;
+      color: #b7c6de;
+    }
+    a {
+      color: #a3c7ff;
+    }
+    @media (max-width: 800px) {
+      main {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      canvas {
+        height: 450px;
+      }
+      #records {
+        height: 250px;
+      }
+      aside {
+        border: 0;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+      #status {
+        margin: 0;
+      }
+    }
+  </style>
+  <header>
+    <h1>Rob7 scene graph</h1>
+    <select id="source" aria-label="Recorded run" hidden></select>
+    <input id="search" placeholder="Find ID or label" /><button id="fit">
+      Fit</button
+    ><button id="download">Download JSON</button
+    ><button id="enrich-objects" hidden>Describe objects</button
+    ><label><input id="show-map" type="checkbox" checked /> Map</label
+    ><label><input id="show-zone" type="checkbox" checked /> Walk zone</label
+    ><label><input id="show-mask" type="checkbox" checked /> Room masks</label
+    ><small id="status">Waiting for graph…</small>
+  </header>
+  <main>
+    <section>
+      <canvas id="canvas"></canvas>
+      <div id="records"></div>
+    </section>
+    <aside>
+      <p class="legend">
+        ● Room &nbsp;● Object &nbsp;● Viewpoint<br />Walk zone: green free ·
+        orange near obstacles · red blocked<br />Blue: robot and planned path<br />Exact proposal masks · map
+        coordinates · drag to pan · wheel to zoom
+      </p>
+      <div id="inspector">
+        Select a node to inspect its measurements and evidence.
+      </div>
+      <section id="task-panel" hidden style="border-top:1px solid #344056;margin-top:18px;padding-top:12px">
+        <h2>Ask the robot</h2>
+        <form id="task-form">
+          <input id="task-instruction" maxlength="500" required style="width:100%"
+                 placeholder="Find the chair in region_03" aria-label="Task instruction" />
+          <button id="task-submit" type="submit" style="margin-top:8px">Ask</button>
+        </form>
+        <p id="task-reply" aria-live="polite"></p>
+        <p id="task-waypoint"></p>
+      </section>
+      <details id="task-diagnostics"><summary>Diagnostics</summary>
+        <p><small id="task-mode">Recorded evidence · dry run · no motion</small></p>
+        <button id="interpret-regions" type="button">Rerun region enrichment</button>
+        <div id="task-trace"></div>
+        <pre id="result"></pre>
+      </details>
+    </aside>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      canvas = $("canvas"),
+      ctx = canvas.getContext("2d");
+    let graph = {},
+      nodes = [],
+      edges = [],
+      selected = null,
+      scale = 18,
+      ox = 0,
+      oy = 0,
+      drag = null,
+      moved = false,
+      revision = null,
+      maskLayer = null,
+      maskHash = null,
+      taskWaypoint = null,
+      capabilities = null,
+      live = {};
+    const layers = {};
+    const palette = {
+      map: (v) => (v < 0 ? [0, 0, 0, 0] : v >= 50 ? [225, 232, 244, 255] : [44, 56, 76, 255]),
+      costmap: (v) =>
+        v < 0 ? [0, 0, 0, 0] : v >= 99 ? [235, 80, 80, 95] : v > 0 ? [240, 165, 60, 75] : [70, 205, 120, 55],
+    };
+    function gridLayer(grid, color) {
+      const layer = document.createElement("canvas");
+      layer.width = grid.width;
+      layer.height = grid.height;
+      const image = layer.getContext("2d").createImageData(grid.width, grid.height);
+      let index = 0;
+      for (const [value, length] of grid.rle) {
+        const rgba = color(value);
+        for (let count = 0; count < length; count++) image.data.set(rgba, 4 * index++);
+      }
+      layer.getContext("2d").putImageData(image, 0, 0);
+      return layer;
+    }
+    function drawGrid(layer, grid) {
+      const [x, y, yaw] = grid.origin;
+      ctx.save();
+      ctx.translate(ox + x * scale, oy - y * scale);
+      ctx.rotate(-yaw);
+      // row 0 of the grid is at the origin and rows grow towards +y, which is up on screen
+      ctx.scale(grid.resolution * scale, -grid.resolution * scale);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(layer, 0, 0);
+      ctx.restore();
+    }
+    function drawRobot() {
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = "#38b6ff";
+      if (live.path?.length > 1) {
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const p of live.path) ctx.lineTo(...point({ p }));
+        ctx.stroke();
+      }
+      if (live.robot) {
+        ctx.translate(...point({ p: live.robot }));
+        ctx.rotate(-live.robot[2]);
+        ctx.beginPath();
+        ctx.moveTo(13, 0);
+        ctx.lineTo(-8, 8);
+        ctx.lineTo(-8, -8);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    async function refreshLive() {
+      try {
+        const data = await (await fetch("/api/live")).json();
+        for (const key of ["map", "costmap"])
+          if (data[key] && data[key].stamp !== live[key]?.stamp)
+            layers[key] = gridLayer(data[key], palette[key]);
+        const first = !live.map && data.map;
+        live = data;
+        if (first) fit();
+        else draw();
+      } catch (error) {
+        console.warn(error);
+      } finally {
+        setTimeout(refreshLive, 700);
+      }
+    }
+    function label(type, value) {
+      const visual = value.visual_description;
+      if (
+        type === "object" &&
+        visual?.status === "hypothesis" &&
+        ["whole", "partial"].includes(visual.extent)
+      )
+        return visual.category;
+      const semantic =
+        value.semantic_hypothesis?.status === "historical"
+          ? null
+          : value.semantic_hypothesis;
+      if (type === "room") return semantic?.category || value.id;
+      return semantic?.label || value.detector_label || value.id;
+    }
+    function updateMask() {
+      const geometry = graph.geometry;
+      if (!geometry) {
+        maskLayer = null;
+        maskHash = null;
+        return;
+      }
+      if (geometry.sha256 === maskHash) return;
+      const [height, width] = geometry.grid.shape;
+      if (
+        !Number.isInteger(width) ||
+        !Number.isInteger(height) ||
+        width < 1 ||
+        height < 1 ||
+        width * height > 1000000
+      )
+        throw new Error("Invalid room mask dimensions");
+      const layer = document.createElement("canvas");
+      layer.width = width;
+      layer.height = height;
+      const image = layer.getContext("2d").createImageData(width, height);
+      let index = 0;
+      for (const [id, length] of geometry.labels_rle) {
+        if (
+          !Number.isInteger(id) ||
+          id < 0 ||
+          !Number.isInteger(length) ||
+          length < 1 ||
+          index + length > width * height
+        )
+          throw new Error("Invalid room mask encoding");
+        const color = [
+          60 + ((id * 47) % 150),
+          60 + ((id * 79) % 150),
+          60 + ((id * 113) % 150),
+          id ? 65 : 0,
+        ];
+        for (let count = 0; count < length; count++) {
+          image.data.set(color, index * 4);
+          index++;
+        }
+      }
+      if (index !== width * height)
+        throw new Error("Incomplete room mask encoding");
+      layer.getContext("2d").putImageData(image, 0, 0);
+      maskLayer = layer;
+      maskHash = geometry.sha256;
+    }
+    function rebuild() {
+      nodes = [];
+      for (const [type, records] of [
+        ["room", graph.regions],
+        ["object", graph.objects],
+        ["viewpoint", graph.viewpoints],
+      ])
+        for (const [id, value] of Object.entries(records || {})) {
+          const p =
+            type === "room"
+              ? value.centroid_map_xy
+              : value.position || value.camera_position;
+          nodes.push({
+            key: (type === "room" ? "region" : type) + ":" + id,
+            id,
+            type,
+            value,
+            label: String(label(type, value)),
+            p: p?.slice(0, 2) || null,
+          });
+        }
+      edges = Object.values(graph.edges || {});
+      updateMask();
+      renderTable();
+      draw();
+      if (selected) inspect(nodes.find((n) => n.key === selected));
+    }
+    function fit() {
+      const pts = nodes.filter((n) => n.p).map((n) => ({ p: n.p }));
+      if (taskWaypoint) pts.push({p:taskWaypoint.position.slice(0, 2)});
+      if (live.map && $("show-map").checked) {
+        const { origin: [x, y], resolution, width, height } = live.map;
+        pts.push({ p: [x, y] }, { p: [x + width * resolution, y + height * resolution] });
+      }
+      if (maskLayer && $("show-mask").checked) {
+        const grid = graph.geometry.grid,
+          [x, y, yaw] = grid.origin;
+        for (const [a, b] of [
+          [0, 0],
+          [maskLayer.width, 0],
+          [0, maskLayer.height],
+          [maskLayer.width, maskLayer.height],
+        ]) {
+          pts.push({
+            p: [
+              x + grid.resolution * (Math.cos(yaw) * a - Math.sin(yaw) * b),
+              y + grid.resolution * (Math.sin(yaw) * a + Math.cos(yaw) * b),
+            ],
+          });
+        }
+      }
+      if (!pts.length) return;
+      const xs = pts.map((n) => n.p[0]),
+        ys = pts.map((n) => n.p[1]);
+      const x0 = Math.min(...xs),
+        x1 = Math.max(...xs),
+        y0 = Math.min(...ys),
+        y1 = Math.max(...ys);
+      scale = Math.min(
+        canvas.clientWidth / (x1 - x0 + 3),
+        canvas.clientHeight / (y1 - y0 + 3),
+      );
+      ox = canvas.clientWidth / 2 - ((x0 + x1) * scale) / 2;
+      oy = canvas.clientHeight / 2 + ((y0 + y1) * scale) / 2;
+      draw();
+    }
+    function point(n) {
+      return [ox + n.p[0] * scale, oy - n.p[1] * scale];
+    }
+    function drawWaypoint() {
+      if (!taskWaypoint) return;
+      const [x, y] = point({p:taskWaypoint.position});
+      ctx.save();
+      ctx.strokeStyle = '#ffd166';
+      ctx.fillStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.moveTo(x - 16, y);
+      ctx.lineTo(x + 16, y);
+      ctx.moveTo(x, y - 16);
+      ctx.lineTo(x, y + 16);
+      ctx.stroke();
+      ctx.fillText('Inspection point', x + 19, y - 14);
+      ctx.restore();
+    }
+    function draw() {
+      const dpr = devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      if (live.map && $("show-map").checked) drawGrid(layers.map, live.map);
+      if (live.costmap && $("show-zone").checked) drawGrid(layers.costmap, live.costmap);
+      if (maskLayer && $("show-mask").checked) {
+        const grid = graph.geometry.grid,
+          [x, y, yaw] = grid.origin;
+        ctx.save();
+        ctx.translate(ox + x * scale, oy - y * scale);
+        ctx.rotate(-yaw);
+        ctx.scale(grid.resolution * scale, grid.resolution * scale);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(maskLayer, 0, -maskLayer.height);
+        ctx.restore();
+      }
+      const lookup = new Map(nodes.map((n) => [n.key, n]));
+      const selectedView=nodes.find(n=>n.key===selected && n.type==='viewpoint');
+      const coverage=selectedView?.value.visible_voxels;
+      if (coverage) {
+        const used=new Set();ctx.fillStyle='#e8ba7688';
+        for (const cell of coverage.indices) {
+          const key=cell[0]+','+cell[1];if(used.has(key))continue;used.add(key);
+          const x=coverage.origin_map_xyz[0]+(cell[0]+.5)*coverage.voxel_size_m;
+          const y=coverage.origin_map_xyz[1]+(cell[1]+.5)*coverage.voxel_size_m;
+          const size=Math.max(2,coverage.voxel_size_m*scale);
+          ctx.fillRect(ox+x*scale-size/2,oy-y*scale-size/2,size,size);
+        }
+      }
+      const query = $("search").value.toLowerCase();
+      for (const e of edges) {
+        const a = lookup.get(e.subject),
+          b = lookup.get(e.target);
+        if (!a?.p || !b?.p) continue;
+        ctx.beginPath();
+        ctx.moveTo(...point(a));
+        ctx.lineTo(...point(b));
+        ctx.strokeStyle = e.origin === "qwen" ? "#b3997777" : "#526a8555";
+        ctx.lineWidth = 1;
+        ctx.setLineDash(e.status === "historical" ? [4, 4] : []);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      for (const n of nodes) {
+        if (!n.p) continue;
+        const [x, y] = point(n),
+          match =
+            query && (n.key + " " + n.label).toLowerCase().includes(query);
+        ctx.beginPath();
+        const r = n.type === "room" ? 9 : n.type === "object" ? 4 : 3;
+        ctx.arc(x, y, r + (match ? 3 : 0), 0, Math.PI * 2);
+        ctx.fillStyle =
+          n.type === "room"
+            ? "#6d9eff"
+            : n.type === "object"
+              ? "#66d7ba"
+              : "#e8ba76";
+        ctx.globalAlpha = n.value.status === "retired" ? 0.3 : 1;
+        ctx.fill();
+        if (n.key === selected || match) {
+          ctx.strokeStyle = "white";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        if (
+          n.key === selected &&
+          n.type === "viewpoint" &&
+          n.value.camera_pose_map
+        ) {
+          const pose = n.value.camera_pose_map,
+            length = Math.hypot(pose[2], pose[6]);
+          if (length > 1e-6) {
+            const dx = (pose[2] / length) * 35,
+              dy = (-pose[6] / length) * 35;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + dx, y + dy);
+            ctx.strokeStyle = "#e8ba76";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = "#e8ba76";
+            ctx.fillText("camera heading", x + dx + 6, y + dy);
+          }
+        }
+        if (n.type === "room" || match) {
+          ctx.fillStyle = "#f3f7ff";
+          ctx.fillText(n.label, x + 12, y - 10);
+        }
+        ctx.globalAlpha = 1;
+      }
+      drawRobot();
+      drawWaypoint();
+    }
+    function renderTable() {
+      const q = $("search").value.toLowerCase();
+      const table = document.createElement("table");
+      const head = document.createElement("tr");
+      for (const text of ["Type", "ID", "Label", "Room", "Review state"]) {
+        const th = document.createElement("th");
+        th.textContent = text;
+        head.append(th);
+      }
+      table.append(head);
+      for (const n of nodes) {
+        if (q && !(n.key + " " + n.label).toLowerCase().includes(q)) continue;
+        const row = document.createElement("tr");
+        const review = [
+          n.value.upstream_status,
+          n.value.upstream_ambiguous ? "ambiguous identity" : "",
+          n.value.semantic_hypothesis?.status === "historical"
+            ? "stale semantics"
+            : "",
+        ]
+          .filter(Boolean)
+          .join("; ");
+        for (const text of [
+          n.type,
+          n.id,
+          n.label,
+          n.value.region_id || "—",
+          review,
+        ]) {
+          const td = document.createElement("td");
+          td.textContent = text;
+          row.append(td);
+        }
+        row.onclick = () => inspect(n);
+        table.append(row);
+      }
+      $("records").replaceChildren(table);
+    }
+    function inspect(n) {
+      if (!n) return;
+      const changed = selected !== n.key;
+      selected = n.key;
+      const panel = $("inspector");
+      if (changed) panel.parentElement.scrollTop = 0;
+      panel.replaceChildren();
+      const title = document.createElement("h2");
+      title.textContent = n.label;
+      panel.append(title);
+      const note = document.createElement("p");
+      note.textContent =
+        n.type === "viewpoint"
+          ? "Partial camera observation; visibility links come from actual associations."
+          : "Detector and Qwen labels are hypotheses. Room interfaces are candidate boundaries.";
+      panel.append(note);
+      if (n.type==='viewpoint') {
+        const coverage=document.createElement('p');
+        coverage.textContent=n.value.visible_voxels ? n.value.visible_voxels.indices.length+' measured camera-visible surface voxels (shown in yellow on the map). This is not free-space coverage.' : 'Voxel coverage was not recorded for this viewpoint.';
+        panel.append(coverage);
+      }
+      if (n.value.visual_description) {
+        const description = document.createElement("p");
+        const visual = n.value.visual_description;
+        description.textContent =
+          visual.description +
+          " Attributes: " +
+          (visual.attributes.join(", ") || "not established") +
+          ". Confidence: " +
+          visual.confidence +
+          ".";
+        panel.append(description);
+      }
+      if (n.type === "object" && capabilities?.enrich) {
+        const button = document.createElement("button");
+        button.textContent = "Describe this object";
+        button.onclick = () => enrich(n.id);
+        panel.append(button);
+      }
+      if (n.type === "room" && capabilities?.describe_room) {
+        const button = document.createElement("button");
+        button.textContent = "Describe room with Qwen";
+        button.onclick = async () => {
+          try {
+            const r = await fetch("/api/describe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ region_id: n.id }),
+            });
+            const response = await r.json();
+            $("result").textContent = JSON.stringify(response, null, 2);
+            $("task-reply").textContent = r.ok ? 'Room interpretation submitted.' : response.error || 'Room request failed';
+          } catch (e) {
+            $("result").textContent = e.message;
+            $("task-reply").textContent = e.message;
+          }
+        };
+        panel.append(button);
+      }
+      for (const [folder, hash] of n.type === "viewpoint"
+        ? [["frames", n.value.frame_blob]]
+        : n.type === "room"
+          ? [["frames", n.value.representative_frame_blob]]
+          : (n.value.crop_blobs || []).slice(0, 2).map((h) => ["crops", h])) {
+        if (!/^[0-9a-f]{64}$/.test(hash || "")) continue;
+        const image = document.createElement("img");
+        image.src = "/media/" + folder + "/" + hash + ".jpg";
+        image.alt = "Retained evidence";
+        image.loading = "lazy";
+        panel.append(image);
+      }
+      const pre = document.createElement("pre");
+      pre.textContent = JSON.stringify(
+        {
+          node: n.value,
+          connections: edges.filter(
+            (e) => e.subject === n.key || e.target === n.key,
+          ),
+        },
+        null,
+        2,
+      );
+      panel.append(pre);
+      draw();
+    }
+    canvas.onpointerdown = (e) => {
+      drag = [e.clientX, e.clientY, ox, oy];
+      moved = false;
+      canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove = (e) => {
+      if (!drag) return;
+      moved ||= Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) > 4;
+      ox = drag[2] + e.clientX - drag[0];
+      oy = drag[3] + e.clientY - drag[1];
+      draw();
+    };
+    canvas.onpointerup = (e) => {
+      if (!moved) {
+        const r = canvas.getBoundingClientRect(),
+          x = e.clientX - r.left,
+          y = e.clientY - r.top;
+        let best = null,
+          distance = 14;
+        for (const n of nodes) {
+          if (!n.p) continue;
+          const p = point(n),
+            d = Math.hypot(p[0] - x, p[1] - y);
+          if (d < distance) {
+            best = n;
+            distance = d;
+          }
+        }
+        if (best) inspect(best);
+      }
+      drag = null;
+    };
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect(),
+        x = e.clientX - r.left,
+        y = e.clientY - r.top,
+        k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      scale *= k;
+      ox = x + (ox - x) * k;
+      oy = y + (oy - y) * k;
+      draw();
+    };
+    $("fit").onclick = fit;
+    async function enrich(id) {
+      try {
+        const response = await fetch("/api/enrich", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ object_id: id }),
+        });
+        const result = await response.json();
+        $("result").textContent = JSON.stringify(result, null, 2);
+        $("task-reply").textContent = response.ok ? 'Object descriptions requested.' : result.error || 'Enrichment request failed';
+      } catch (error) {
+        $("result").textContent = error.message;
+        $("task-reply").textContent = error.message;
+      }
+    }
+    $("enrich-objects").onclick = () => enrich("all");
+    $("task-form").onsubmit = async (event) => {
+      event.preventDefault();
+      try {
+        const response = await fetch('/api/task', {method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({instruction:$("task-instruction").value})});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Task request failed');
+        answerText = '';
+        $("task-reply").textContent = 'Reviewing recorded room and object evidence…';
+        taskWaypoint = null;
+        $("task-waypoint").textContent = '';
+        draw();
+        $("task-trace").replaceChildren();
+      } catch (error) { $("task-reply").textContent = error.message; }
+    };
+    $("interpret-regions").onclick = async () => {
+      try {
+        const response = await fetch('/api/describe', {method:'POST',
+          headers:{'Content-Type':'application/json'}, body:JSON.stringify({region_id:'all'})});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Region request failed');
+        $("task-reply").textContent = 'Interpreting regions from enriched member objects and their connections…';
+      } catch (error) { $("task-reply").textContent = error.message; }
+    };
+    $("show-mask").onchange = $("show-map").onchange = $("show-zone").onchange = draw;
+    $("search").oninput = () => {
+      renderTable();
+      draw();
+    };
+    $("download").onclick = () => {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(graph, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "scene-graph.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    window.addEventListener("resize", draw);
+    function renderTaskAnswer(answer) {
+      $("task-reply").textContent = answer.reply || '';
+      const waypoint = answer.waypoint;
+      taskWaypoint = waypoint?.frame_id === 'map' && waypoint.purpose === 'inspect' &&
+        waypoint.navigation_validated === false && waypoint.dry_run === true &&
+        Array.isArray(waypoint.position) && waypoint.position.length === 3 &&
+        waypoint.position.every(Number.isFinite) ? waypoint : null;
+      $("task-waypoint").textContent = taskWaypoint
+        ? `Inspection point: (${taskWaypoint.position[0].toFixed(2)}, ${taskWaypoint.position[1].toFixed(2)}) in map · dry run`
+        : '';
+      draw();
+    }
+    function renderTaskTrace(result) {
+      const host = $("task-trace");
+      host.replaceChildren();
+      const add = (tag, value) => {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        host.append(node);
+      };
+      if (result.status === 'running' && result.operation === 'task') {
+        const names = {understand_goal:'Understanding the requested object',
+          choose_regions:'Comparing region names, descriptions and object hints',
+          inspect_region:'Inspecting enriched objects and recorded connections',
+          rank_candidates:'Comparing candidates across regions', final_decision:'Checking the final recommendation'};
+        add('p', names[result.stage] || 'Starting task reasoning');
+        if (result.stage === 'inspect_region') add('p',
+          `${result.region_id || 'Unassigned objects'} · inspecting page ${result.page}/${result.pages_in_region} · ${result.completed_pages}/${result.total_pages} pages completed${result.page_limit ? ' · at most ' + result.page_limit + ' pages this pass' : ''}`);
+        return;
+      }
+      const stopReasons = {time_budget:'Reasoning time budget reached.', inspection_page_limit:'Page limit reached.', strong_candidate_found:'Stopped after finding useful evidence.'};
+      const stopReason = result.regional_plan?.limit_reason || result.limit_reason;
+      if (stopReason) add('p', stopReasons[stopReason] || `Pass stopped: ${stopReason.replaceAll('_', ' ')}.`);
+      if (Number.isFinite(result.elapsed_s)) add('small', `Completed in ${result.elapsed_s.toFixed(1)}s.`);
+      const plan = result.regional_plan;
+      if (!plan) return;
+      add('h3', 'Region search and candidate ranking');
+      add('p', `Goal: ${result.intent?.target || 'unknown'}${result.intent?.target_terms?.length ? ' (' + result.intent.target_terms.join(', ') + ')' : ''}`);
+      const pages = plan.inspected_pages || [];
+      for (const rating of plan.region_ranking || []) {
+        const room = (plan.region_catalog || []).find(r => r.id === rating.region_id);
+        const selected = (plan.selected_region_ids || []).includes(rating.region_id);
+        const inspected = pages.filter(p => p.region_id === rating.region_id).length;
+        const coverage = inspected ? `${inspected} page${inspected === 1 ? '' : 's'} inspected` : selected ? 'Selected; no page inspected' : 'Not selected';
+        const score = Number.isFinite(rating.score) ? ` · suitability ${rating.score}/100` : '';
+        add('p', `${coverage}: ${rating.region_id} · ${room?.name || 'unknown'}${score}. ${rating.reason || ''}`);
+      }
+      const total = Number.isInteger(plan.total_pages) ? plan.total_pages : pages.length;
+      const remaining = Number.isInteger(plan.remaining_pages) ? plan.remaining_pages : Math.max(0, total - pages.length);
+      add('p', `${pages.length}/${total} pages inspected. ${plan.region_scan_complete ? 'Selected evidence pass complete.' : `${remaining} pages remain; coverage is partial.`} ${plan.unassigned_scanned ? 'Some unassigned objects were inspected separately.' : 'No separate page of unassigned objects was inspected.'}`);
+      if (plan.ranking_complete === false) add('p', 'Cross-region candidate comparison is incomplete.');
+      for (const [index, candidate] of (plan.ranked_candidates || []).entries()) {
+        const object = graph.objects?.[String(candidate.candidate_id)];
+        const role = candidate.role === 'requested_object' ? 'Candidate for the requested object' : 'Search helper; does not establish the requested object';
+        add('p', `${index + 1}. Object ${candidate.candidate_id} · ${object?.visual_description?.category || object?.detector_label || 'unknown'} · ${candidate.region_id || 'unassigned'}. ${role}. ${candidate.comparison_reason || candidate.reason || ''}`);
+      }
+      if (!plan.ranked_candidates?.length) add('p', 'No useful candidate was shortlisted in the inspected evidence.');
+      if (plan.shortlist_truncated) add('p', `Compared ${(plan.ranked_candidates || []).length} of ${plan.candidate_count} shortlisted candidates.`);
+      if (plan.help_question) add('p', plan.help_question);
+      add('small', plan.scope);
+    }
+    let resultText = "", answerText = "",
+      fitted = false;
+    async function refresh() {
+      try {
+        if (capabilities === null) {
+          capabilities = await (await fetch("/api/capabilities")).json();
+          $("enrich-objects").hidden = !capabilities.enrich;
+          $("task-panel").hidden = !capabilities.task_query;
+          $("task-submit").textContent = 'Ask';
+          $("interpret-regions").hidden = !capabilities.task_model;
+          const limits = [];
+          if (capabilities.task_reasoning_budget_s) limits.push(`${capabilities.task_reasoning_budget_s}s reasoning budget`);
+          if (capabilities.task_max_model_calls) limits.push(`up to ${capabilities.task_max_model_calls} model calls`);
+          if (capabilities.task_max_candidates) limits.push(`up to ${capabilities.task_max_candidates} candidates`);
+          if (capabilities.task_strategy) limits.push(capabilities.task_strategy);
+          $("task-mode").textContent = ['Recorded evidence · dry run · no motion', ...limits].join(' · ');
+          if (capabilities.task_prompt_version) $("task-mode").title = capabilities.task_prompt_version;
+        }
+        const r = await fetch("/api/graph");
+        if (!r.ok) throw new Error("Graph unavailable");
+        const data = await r.json();
+        if (data.revision === undefined) {
+          $("status").textContent = "Waiting for ROS graph…";
+          return;
+        }
+        if (data.revision !== revision) {
+          graph = data;
+          revision = data.revision;
+          rebuild();
+          if (!fitted && nodes.some((n) => n.p)) {
+            fit();
+            fitted = true;
+          }
+        }
+        $("status").textContent =
+          revision === undefined
+            ? "Waiting for ROS graph…"
+            : `Revision ${revision} · ${nodes.length} nodes · ${edges.length} links · ${nodes.filter((n) => n.value.visual_description?.status === "hypothesis").length} described`;
+        if (capabilities.task_query) {
+          const answer = await (await fetch("/api/answer")).text();
+          if (answer !== answerText) {
+            answerText = answer;
+            renderTaskAnswer(JSON.parse(answer));
+          }
+        }
+        if ($("task-diagnostics").open) {
+          const reply = await (await fetch("/api/result")).text();
+          if (reply !== "{}" && reply !== resultText) {
+            resultText = reply;
+            const result = JSON.parse(reply);
+            renderTaskTrace(result);
+            $("result").textContent = JSON.stringify(result, null, 2);
+          }
+        }
+      } catch (e) {
+        $("status").textContent = e.message;
+      } finally {
+        setTimeout(refresh, 1000);
+      }
+    }
+    // Recorded-run dropdown: only shown when the server offers several runs (workbench --runs).
+    fetch("/api/sources")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (!s || s.names.length < 2) return;
+        const box = $("source");
+        box.replaceChildren(...s.names.map((n) => new Option(n, n, false, n === s.current)));
+        box.hidden = false;
+        box.onchange = async () => {
+          const r = await fetch("/api/source", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: box.value }),
+          });
+          if (r.ok) location.reload();
+          else $("status").textContent = (await r.json()).error;
+        };
+      })
+      .catch(() => {});
+    refresh();
+    refreshLive();
+  </script>
+</html>

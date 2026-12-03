@@ -1,0 +1,73 @@
+# AWS hospital: simulator + frontier exploration + YOLOE object memory + scene graph. Start with launch.sh.
+services:
+  sim:
+    ports:
+      - "127.0.0.1:${VIEWER_PORT:-8133}:8133"   # live scene-graph viewer
+    environment:
+      ROS_DOMAIN_ID: "31"
+      SEMANTIC_MEMORY_TOKEN: ${SEMANTIC_MEMORY_TOKEN:?}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:?}
+      QWEN_API_KEY: ${QWEN_API_KEY:?}
+    devices:
+      - /dev/dxg:/dev/dxg        # NVIDIA GPU through WSL: Gazebo renders the lidar and camera on it
+    volumes:
+      - hospital_memory:/memory
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+      # the image bakes in only the hospital; overlay the repo's worlds (paths relative to docker/)
+      - ../src/x30_worlds/worlds:/ws/install/x30_worlds/share/x30_worlds/worlds:ro
+      - ../src/x30_worlds/models:/ws/install/x30_worlds/share/x30_worlds/models:ro
+    command:
+      - ros2
+      - launch
+      - rob7_bringup
+      - rob7.launch.py
+      - target:=sim
+      - world:=${WORLD:-aws_hospital}
+      - locomotion:=kinematic
+      - kinematic_step:=${SIM_STEP:-0.01}   # 100 Hz physics (IMU drops to 100 Hz): the Gazebo main thread limits sim speed
+      - depth:=false
+      - thermal:=false
+      - joystick:=true
+      - render:=${SIM_RENDER:-gpu}
+      - nav:=mapping
+      - mapper:=sim_odom
+      - ai:=scene_graph
+      - memory_root:=/memory/${EPOCH:?}
+      - observation_config:=/rob7/.hospital_live/config.json
+      - graph_params:=/rob7/.hospital_live/world.yaml
+      - gui:=${SIM_GUI:-true}
+      - explore:=${SIM_EXPLORE:-frontier}
+  # Shares the simulator's network, so the client reaches it on 127.0.0.1:8120.
+  memory:
+    image: rob7-x30-sim:scene-graph-test
+    network_mode: "service:sim"
+    user: "0:0"   # a fresh Docker volume is root-owned; the sim container only reads it
+    gpus: all
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        source /opt/ros/jazzy/setup.bash
+        export PYTHONPATH=/opt/rob7-collection-deps:/rob7/src/x30_object_memory/src:$$PYTHONPATH
+        exec python3 -B -m x30_object_memory.cli serve --config /rob7/.hospital_live/config.json --allow-live
+    environment:
+      ROS_DOMAIN_ID: "31"
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      CYCLONEDDS_URI: file:///etc/cyclonedds.xml
+      SEMANTIC_MEMORY_TOKEN: ${SEMANTIC_MEMORY_TOKEN:?}
+      QWEN_API_KEY: ${QWEN_API_KEY:?}
+    volumes:
+      - ./sim/cyclonedds.xml:/etc/cyclonedds.xml:ro
+      - ..:/rob7
+      - collection_deps:/opt/rob7-collection-deps:ro
+      - hospital_memory:/memory
+      - type: bind
+        source: ${YOLO_MODELS:?}
+        target: /models
+        read_only: true
+    depends_on:
+      - sim
+volumes:
+  hospital_memory:
+  collection_deps:
+    external: true
+    name: rob7-sim_collection_deps

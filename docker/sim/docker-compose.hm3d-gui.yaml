@@ -1,0 +1,15 @@
+# Gazebo window through WSLg. The launcher adds this overlay from inside WSL.
+# When using the HM3D overlay directly, set SIM_GUI=true as well.
+services:
+  sim:
+    environment:
+      DISPLAY: ":0"
+      QT_QPA_PLATFORM: xcb
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - type: bind
+        source: /mnt/wslg/.X11-unix
+        target: /tmp/.X11-unix
+        read_only: true
+        bind:
+          create_host_path: false

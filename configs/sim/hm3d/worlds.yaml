@@ -1,0 +1,16 @@
+# Registry for the HM3D scene runs (pass registry:=/rob7/configs/sim/hm3d/worlds.yaml). Spawn = the 12Z recording's measured spawn.
+worlds:
+  hm3d_00805:
+    sdf: /rob7/configs/sim/hm3d/hm3d_00805.sdf
+    spawn:
+      x: 4.606700801849366
+      y: 8.80028076171875
+      z: 0.0
+      yaw: -1.4351031908670064
+  hm3d_00807:
+    sdf: /rob7/configs/sim/hm3d/hm3d_00807.sdf
+    spawn:   # from the collection run's spawn.json (geometry-only selection, 1.88 m clearance, floor z=0)
+      x: -7.836489105224608
+      y: -2.255552101135253
+      z: 0.0
+      yaw: 0.0

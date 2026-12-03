@@ -1,0 +1,9 @@
+# ROS and Docker scripts run on Linux, including when cloned on Windows.
+# Preserve executable scripts and build inputs without changing model assets.
+*.sh text eol=lf
+*.bash text eol=lf
+*.py text eol=lf
+*.patch text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+src/x30_navigation/tools/* text eol=lf

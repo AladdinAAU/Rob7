@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Person Follow Playground</title>
+<style>
+:root{--bg:#10151c;--panel:#18202b;--ink:#e6edf3;--mute:#8b98a8;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}
+@media (prefers-color-scheme: light){:root{--bg:#f4f6f8;--panel:#fff;--ink:#1c2430;--mute:#5b6878;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--acc:#0969da}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+h1{font-size:16px;margin:0}#status{padding:3px 10px;border-radius:12px;font-weight:600;background:var(--panel)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;padding:0 16px 16px}
+.card{background:var(--panel);border-radius:10px;padding:10px}.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+canvas{width:100%;display:block;border-radius:6px;background:#000}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}.kv b{color:var(--mute);font-weight:500}
+button{background:var(--bg);color:var(--ink);border:1px solid var(--mute);border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer;touch-action:none}
+button:active,button.on{background:var(--acc);color:#fff}.pad{display:grid;grid-template-columns:repeat(3,52px);gap:6px;margin:8px 0}
+small{color:var(--mute)}
+</style></head><body>
+<header><h1>Person Follow Playground</h1><span id="status">connecting…</span><small id="hint">Keys: W/S forward·back &nbsp; A/D sidestep &nbsp; Q/E turn &nbsp; Shift run &nbsp;·&nbsp; click the map to teleport the person</small></header>
+<main>
+<section class="card"><h2>Robot camera</h2><canvas id="cam" width="640" height="480"></canvas></section>
+<section class="card"><h2>Top-down map</h2><canvas id="map" width="480" height="560"></canvas>
+<small>● robot (blue, cone = camera view) &nbsp; ● person (orange) &nbsp; ✚ Qwen's waypoint &nbsp; ◆ goal sent to Nav2</small></section>
+<section class="card"><h2>Control the person</h2>
+<div class="pad"><button data-k="q">⟲</button><button data-k="w">▲</button><button data-k="e">⟳</button><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<small>hold a button or key; the person stops when you let go</small>
+<h2 style="margin-top:14px">What Qwen sees</h2><div class="kv" id="kv"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let S=null,mapImg=new Image();mapImg.src="/map.png";
+const O=[-14.5,-37.0],RES=0.05,MAPH=1204,SCALE=30,HFOV=100;
+const keys=new Set();
+function send(){const k=keys;const b={fwd:(k.has('w')?1:0)-(k.has('s')?1:0),left:(k.has('a')?1:0)-(k.has('d')?1:0),turn:(k.has('q')?1:0)-(k.has('e')?1:0),run:k.has('shift')};
+ fetch('/cmd',{method:'POST',body:JSON.stringify(b)}).catch(()=>{});document.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',k.has(x.dataset.k)))}
+addEventListener('keydown',e=>{const c=e.key.toLowerCase();if('wasdqe'.includes(c)||c==='shift'){keys.add(c);e.preventDefault()}});
+addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase())});addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>keys.add(k);b.onpointerup=b.onpointerleave=()=>keys.delete(k)});
+setInterval(send,100);
+const cam=$('cam').getContext('2d'),camImg=new Image();
+camImg.onload=()=>{cam.drawImage(camImg,0,0,640,480);const q=S&&S.qwen;if(!q)return;cam.lineWidth=3;cam.font='16px sans-serif';
+ if(q.visible&&q.feet){const x=q.feet[0]*.64,y=q.feet[1]*.48;cam.strokeStyle='#3fb950';cam.beginPath();cam.arc(x,y,9,0,7);cam.moveTo(x-14,y);cam.lineTo(x+14,y);cam.moveTo(x,y-14);cam.lineTo(x,y+14);cam.stroke();cam.fillStyle='#3fb950';cam.fillText('feet',x+12,y-8)}};
+setInterval(()=>{camImg.src='/frame.jpg?'+Date.now()},250);
+const mc=$('map').getContext('2d');
+function w2c(x,y,c){return[(x-c[0])*SCALE+240,(c[1]-y)*SCALE+280]}
+function drawMap(){if(!S||!S.robot||!mapImg.complete)return;const c=[S.robot[0],S.robot[1]];mc.clearRect(0,0,480,560);
+ const sx=(c[0]-O[0])/RES-240/SCALE/RES,sy=MAPH-(c[1]-O[1])/RES-280/SCALE/RES,sw=480/SCALE/RES,sh=560/SCALE/RES;
+ mc.fillStyle='#222';mc.fillRect(0,0,480,560);mc.drawImage(mapImg,sx,sy,sw,sh,0,0,480,560);
+ const r=S.robot,[rx,ry]=w2c(r[0],r[1],c);mc.fillStyle='rgba(88,166,255,.18)';mc.beginPath();mc.moveTo(rx,ry);
+ mc.arc(rx,ry,6*SCALE,-(r[2]+HFOV/2*Math.PI/180),-(r[2]-HFOV/2*Math.PI/180));mc.closePath();mc.fill();
+ mc.fillStyle='#58a6ff';mc.beginPath();mc.arc(rx,ry,7,0,7);mc.fill();mc.strokeStyle='#58a6ff';mc.lineWidth=2;mc.beginPath();mc.moveTo(rx,ry);mc.lineTo(rx+16*Math.cos(r[2]),ry-16*Math.sin(r[2]));mc.stroke();
+ if(S.person){const[px,py]=w2c(S.person[0],S.person[1],c);mc.fillStyle='#f0883e';mc.beginPath();mc.arc(px,py,7,0,7);mc.fill();
+  mc.strokeStyle='#f0883e';mc.beginPath();mc.moveTo(px,py);mc.lineTo(px+16*Math.cos(S.person[2]),py-16*Math.sin(S.person[2]));mc.stroke()}
+ const q=S.qwen;if(q&&q.waypoint&&q.visible){const[ex,ey]=w2c(q.waypoint[0],q.waypoint[1],c);mc.strokeStyle='#3fb950';mc.lineWidth=3;mc.beginPath();mc.moveTo(ex-7,ey);mc.lineTo(ex+7,ey);mc.moveTo(ex,ey-7);mc.lineTo(ex,ey+7);mc.stroke()}
+ if(S.goal){const[gx,gy]=w2c(S.goal.x,S.goal.y,c);mc.fillStyle='#d29922';mc.beginPath();mc.moveTo(gx,gy-8);mc.lineTo(gx+8,gy);mc.lineTo(gx,gy+8);mc.lineTo(gx-8,gy);mc.fill()}}
+$('map').onclick=e=>{if(!S||!S.robot)return;const b=$('map').getBoundingClientRect(),px=(e.clientX-b.left)/b.width*480,py=(e.clientY-b.top)/b.height*560;
+ fetch('/goto',{method:'POST',body:JSON.stringify({x:S.robot[0]+(px-240)/SCALE,y:S.robot[1]-(py-280)/SCALE})})};
+function f(v,n=2){return v==null?'–':(+v).toFixed(n)}
+async function poll(){try{S=await (await fetch('/state')).json();const q=S.qwen,st=$('status');st.textContent=S.status;
+ st.style.color=q?(q.visible?'var(--ok)':'var(--warn)'):'var(--mute)';
+ let d=S.person&&S.robot?Math.hypot(S.person[0]-S.robot[0],S.person[1]-S.robot[1]):null;
+ $('kv').innerHTML=`<b>true distance</b><span>${f(d,1)} m</span><b>Qwen sees target</b><span>${q?q.visible:'–'}</span><b>Qwen says</b><span>${q&&q.evidence?q.evidence.slice(0,160):'–'}</span>
+ <b>Waypoint distance</b><span>${q&&q.dist?f(q.dist,1)+' m':'–'}</span><b>Waypoint bearing</b><span>${q&&q.bearing!=null&&q.visible?f(q.bearing,0)+'°':'–'}</span>
+ <b>answer age</b><span>${f(S.qwen_age,1)} s</span><b>answers/s</b><span>${f(S.rate)}</span>`}catch(e){$('status').textContent='no connection'}
+ drawMap()}
+setInterval(poll,300);
+</script></body></html>

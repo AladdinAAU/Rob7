@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "binding": {
+    "robot_id": "hm3d_sim",
+    "map_id": "hm3d_00807",
+    "map_epoch": "hm3d_00807_live_20261203T001130Z",
+    "localization_revision": "ideal_sim_odom_start_origin",
+    "clock_domain": "ros_sim",
+    "clock_epoch": "hm3d_00807_live_20261203T001130Z_clock"
+  },
+  "clock_source": "ros",
+  "store_dir": "/memory",
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8120,
+    "tls_cert": "",
+    "tls_key": ""
+  },
+  "yolo": {
+    "mode": "prompt_free",
+    "weights": "/models/yoloe-26m-seg-pf.pt",
+    "cache_dir": "/models",
+    "device": "0",
+    "half": true,
+    "confidence": 0.4,
+    "imgsz": 640,
+    "vocabulary": []
+  },
+  "qwen": {
+    "base_url": "http://127.0.0.1:8010/v1",
+    "model": "qwen3-vl",
+    "revision": "Qwen3VL-8B-Q4_K_M-f982a075",
+    "api_key_env": "QWEN_API_KEY",
+    "context_tokens": 8192
+  },
+  "sections": {
+    "revision": "grid1",
+    "tile_size_m": 3.0,
+    "anchor_x": 0.0,
+    "anchor_y": 0.0,
+    "anchor_yaw": 0.0
+  },
+  "robot": {
+    "service_url": "http://127.0.0.1:8120",
+    "spool_dir": "/tmp/observation-spool",
+    "acquisition_timing_confirmed": true,
+    "scan_duration_s": 0.1,
+    "observation_rate_hz": 1.0,
+    "rgb_topic": "/camera/color/image_raw",
+    "camera_info_topic": "/camera/color/camera_info",
+    "lidar_topic": "/lidar_points",
+    "upload_timeout_s": 20.0,
+    "min_translation_m": 0.4,
+    "min_rotation_deg": 25.0,
+    "max_idle_s": 30.0
+  }
+}

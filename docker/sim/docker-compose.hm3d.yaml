@@ -1,0 +1,76 @@
+# HM3D scene 00805: simulator + exploration + live YOLO object memory. Needs python scripts/hm3d_live_config.py <run dir> first.
+# From WSL (so the Gazebo/RViz windows show through WSLg), at the repository root:
+#   export SIM_GUI=true HM3D_DIR=<.../scene_datasets/hm3d_v0.2/minival> YOLO_MODELS=<dir with yoloe-26m-seg-pf.pt>
+#   export SEMANTIC_MEMORY_TOKEN=<contents of %LOCALAPPDATA%/Rob7/memory-token>
+#   docker compose -f docker/compose.yaml -f docker/sim/docker-compose.hm3d.yaml -f docker/sim/docker-compose.hm3d-gui.yaml up -d sim memory
+services:
+  sim:
+    ports:
+      - "127.0.0.1:${VIEWER_PORT:-8133}:8133"   # live scene-graph viewer
+    environment:
+      ROS_DOMAIN_ID: "31"
+      SEMANTIC_MEMORY_TOKEN: ${SEMANTIC_MEMORY_TOKEN:?set SEMANTIC_MEMORY_TOKEN}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-}   # scene-graph enrichment (the graph reads both from its environment)
+      QWEN_API_KEY: ${QWEN_KEY_GRAPH:-}
+    volumes:
+      - hm3d_memory:/memory   # object memory on a Docker volume: the memory service fsyncs every observation, far too slow on the Windows-mounted repo
+      - type: bind
+        source: ${HM3D_DIR:?set HM3D_DIR to the minival scene directory}
+        target: /hm3d
+        read_only: true
+    command:
+      - ros2
+      - launch
+      - rob7_bringup
+      - rob7.launch.py
+      - target:=sim
+      - world:=${HM3D_WORLD:-hm3d_00805}
+      - registry:=/rob7/configs/sim/hm3d/worlds.yaml
+      - locomotion:=${SIM_LOCOMOTION:-legged}
+      - depth:=false
+      - thermal:=false
+      - joystick:=true            # window with the "Recover upright (R)" button
+      - nav:=mapping
+      - mapper:=sim_odom
+      - ai:=scene_graph
+      - memory_root:=/memory
+      - observation_config:=/rob7/.hm3d_live/config.json
+      - graph_params:=/rob7/.hm3d_live/world_hm3d.yaml
+      - sysnav:=true
+      - gui:=${SIM_GUI:-false}
+      - explore:=${SIM_EXPLORE:-frontier}
+  # YOLOE + Qwen object memory. Shares the simulator's network, so the client reaches it on 127.0.0.1:8120.
+  memory:
+    image: rob7-x30-sim:scene-graph-test
+    network_mode: "service:sim"
+    user: "0:0"   # a fresh Docker volume is root-owned; the sim container only reads it
+    gpus: all
+    entrypoint: ["bash", "-lc"]
+    command:
+      - |
+        source /opt/ros/jazzy/setup.bash
+        find /memory -mindepth 1 -delete   # every launch is a new capture session, which the service refuses against an old store
+        export PYTHONPATH=/opt/rob7-collection-deps:/rob7/src/x30_object_memory/src:$$PYTHONPATH
+        exec python3 -B -m x30_object_memory.cli serve --config /rob7/.hm3d_live/config.json --allow-live
+    environment:
+      ROS_DOMAIN_ID: "31"
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      CYCLONEDDS_URI: file:///etc/cyclonedds.xml
+      SEMANTIC_MEMORY_TOKEN: ${SEMANTIC_MEMORY_TOKEN:?set SEMANTIC_MEMORY_TOKEN}
+      QWEN_API_KEY: ${QWEN_KEY_MEMORY:-}
+    volumes:
+      - ./sim/cyclonedds.xml:/etc/cyclonedds.xml:ro
+      - ..:/rob7
+      - collection_deps:/opt/rob7-collection-deps:ro
+      - hm3d_memory:/memory
+      - type: bind
+        source: ${YOLO_MODELS:?set YOLO_MODELS to the directory holding yoloe-26m-seg-pf.pt}
+        target: /models
+        read_only: true
+    depends_on:
+      - sim
+volumes:
+  hm3d_memory:
+  collection_deps:
+    external: true
+    name: rob7-sim_collection_deps

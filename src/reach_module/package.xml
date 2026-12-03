@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>reach_module</name>
+  <version>0.1.0</version>
+  <description>Real robot: forward /robot/goals one at a time to the robot's ROS 1 move_base (through the bridge).</description>
+  <maintainer email="burgerbdd@gmail.com">rob7</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>actionlib_msgs</exec_depend>
+  <exec_depend>move_base_msgs</exec_depend>
+  <exec_depend>rob7_msgs</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

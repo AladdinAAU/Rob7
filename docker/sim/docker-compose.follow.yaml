@@ -1,0 +1,17 @@
+# Person-following playground: publishes the web page (http://localhost:8088) and passes the Qwen settings through.
+services:
+  sim:
+    ports: ["8088:8088"]
+    environment:
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-http://host.docker.internal:8010/v1}
+    command:
+      - bash
+      - -lc
+      - |
+        set -e
+        cd /ws
+        colcon build --packages-select rob7_person_follow rob7_person_follow_sim --symlink-install
+        source install/setup.bash
+        echo "Open http://localhost:8088 after the playground starts."
+        exec ros2 launch rob7_person_follow_sim playground.launch.py
