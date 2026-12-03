@@ -31,6 +31,17 @@ class Wait:
 
 
 @dataclass(frozen=True)
+class Find:
+    """Reach something remembered in the scene graph, described in free text."""
+    text: str
+
+
+@dataclass(frozen=True)
+class Follow:
+    enable: bool
+
+
+@dataclass(frozen=True)
 class ManagerError:
     message: str
 
@@ -59,6 +70,9 @@ def _require_fields(task, fields, label):
 
 
 def _parse_reach(task):
+    if 'target' in task:  # scene-graph target instead of a taught map place
+        _require_fields(task, {'action', 'target'}, 'reach')
+        return Find(_text(task['target'], 'reach target'))
     _require_fields(task, {'action', 'destination'}, 'reach')
     destination = task['destination']
     if not isinstance(destination, dict):
@@ -90,10 +104,15 @@ def _parse_standalone(command):
         if not isinstance(name, str):
             raise ValueError('cancel name must be a string')
         return Cancel(name)
+    if action == 'follow':
+        _require_fields(command, {'action', 'enable'}, 'follow')
+        if not isinstance(command['enable'], bool):
+            raise ValueError('follow enable must be true or false')
+        return Follow(command['enable'])
     if action == 'error':
         _require_fields(command, {'action', 'message'}, 'error')
         return ManagerError(_text(command['message'], 'error message'))
-    raise ValueError('only cancel and error may be standalone objects')
+    raise ValueError('only cancel, follow and error may be standalone objects')
 
 
 def _parse_wait(task):
@@ -107,7 +126,7 @@ def _parse_wait(task):
 _TASK_PARSERS = {'reach': _parse_reach, 'teach': _parse_teach, 'wait': _parse_wait}
 
 
-def parse_command(raw: str) -> Union[List[Union[Goal, Teach, Wait]], Cancel, ManagerError]:
+def parse_command(raw: str) -> Union[List[Union[Goal, Find, Teach, Wait]], Cancel, Follow, ManagerError]:
     """Validate all tasks atomically; never drop unsupported steps.
 
     The manager validates map membership. This transport layer checks shape
@@ -129,4 +148,6 @@ def parse_command(raw: str) -> Union[List[Union[Goal, Teach, Wait]], Cancel, Man
         except ValueError as exc:
             raise ValueError(f'task {index}: {exc}') from exc
 
+    if any(isinstance(t, Find) for t in tasks) and len(tasks) > 1:
+        raise ValueError('a scene-graph reach cannot be mixed with other tasks')
     return tasks

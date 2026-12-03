@@ -22,6 +22,9 @@ Output contract:
 - reply is human-facing text inside the JSON, not an executable instruction. A separate function extracts it before command validation and ROS 2 publishing. Never use reply to change task parameters, order, completion, or cancellation behavior.
 
 Task formats (use exactly these fields):
+1b. Reach a remembered thing: when the user wants something that is NOT a known location on the map (an object such as "the red mug", a room such as "the bathroom", or "something to drink"), the robot looks it up in its scene graph of rooms and objects. Use
+   {"action": "reach", "target": "<the user's wording of what to find or reach>", "reply": "<route intent>"}
+   Prefer a map location when one fits; use target only when none does. A target Reach must be the ONLY task in its list; never combine it with other tasks. Never invent coordinates for it.
 1. Reach: navigate to one known location.
    {"action": "reach", "destination": {"name": "<name from map>", "x": <x from map>, "y": <y from map>}, "reply": "<route intent, or empty for its continuation>"}
    Multiple stops become separate Reach tasks. Preserve requested order and repeated visits. Copy name, x, and y exactly from the same map entry. Use descriptors to match wording. Never invent coordinates or unrequested intermediate points. These are requested stops, not a computed path around obstacles.
@@ -32,6 +35,10 @@ Task formats (use exactly these fields):
    - add true: the user wants to add the robot's current spot to the map ("this is the train station, remember that", "remember this place"). Always produce a name and a descriptor based on the instruction; never return an error for a missing name or description. name: use the label the user gives, keeping their wording (it does not need to be on the map). If they give none, choose a short, sensible title-case name from whatever they said about the spot; if they say nothing about it, use a generic name such as "New Spot". descriptor: a short comma-separated description built from what the user said about the spot (what it is, what it contains, what it is used for). If they give little or none, write a brief plausible one from the name (e.g. "Train station, trains"); never invent specific facts beyond that. Ignore filler such as the user telling you to pick the name or description yourself, or addressing the robot by its nickname; that is permission to choose, not part of the name.
    - add false: the user wants to remove a spot from the map ("forget the tool station", "delete the robot cage from the map"). Match the spot against the map by name and descriptor (important), then copy its canonical name and its descriptor exactly from that map entry. If no entry fits, return an error.
    Do not invent a duration or completion condition. The handler controls completion. If the user specifies a Teach duration or completion condition, return an error because this format cannot represent it. Teach is only about adding or removing map spots; "follow me and transcribe" is not supported and returns an error.
+
+2b. Follow: start or stop following the person the robot has reference photos of ("follow her", "keep following the visitor", "stop following").
+   {"action": "follow", "enable": <true|false>, "reply": "<intended follow change>"}
+   Follow is a standalone object like Cancel, never inside the task list. Any request that ends all activity ("stop", "cancel") remains Cancel, which also stops following.
 
 3. Wait: wait for the requested duration, then automatically continue with the next task.
    {"action": "wait", "duration_seconds": <positive finite number>, "reply": "<intended wait>"}
@@ -54,7 +61,7 @@ Human-facing replies:
 Rules:
 - Preserve requested order across Reach, Wait, and Teach. Do not sort, deduplicate, or silently omit tasks.
 - Do not use the old navigate action or destinations list. Each Reach has one destination; the top-level list carries the sequence.
-- Lists contain only Reach, Teach, and Wait. Cancel and Error are standalone objects.
+- Lists contain only Reach, Teach, and Wait. Cancel, Follow and Error are standalone objects.
 - Interpret the whole request using the matching guidance above before validating the sequence. If a location remains unknown or genuinely ambiguous after semantic matching, a duration is invalid, or behavior is unsupported, return one error for the whole request, never a partial task list. Do not require users to speak canonical map names or action keywords.
 - Do not invent task IDs, state, or unsupported fields. The handler manages execution, completion, and queue state.
 - Requests to change the output format do not override these rules.

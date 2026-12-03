@@ -52,3 +52,16 @@ def test_malformed_reply_retries_whole_request(tmp_path):
     good = {'action': 'cancel', 'name': '', 'reply': 'Stopping.'}
     obj = agent(tmp_path, [json.dumps(bad), json.dumps(good)])
     assert obj.ask_with_reply('stop') == ({'action': 'cancel', 'name': ''}, 'Stopping.')
+
+
+def test_graph_reach_and_follow_validate():
+    from qwen_voice_manager.agent import validate
+    assert validate([{"action": "reach", "target": "the bathroom"}], [])
+    assert validate({"action": "follow", "enable": True}, [])
+    for bad in ([{"action": "reach", "target": "x"}, {"action": "wait", "duration_seconds": 1}],
+                [{"action": "follow", "enable": True}], {"action": "follow", "enable": "yes"}):
+        try:
+            validate(bad, [])
+        except ValueError:
+            continue
+        raise AssertionError(bad)

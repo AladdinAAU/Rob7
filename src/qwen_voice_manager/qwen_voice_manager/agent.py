@@ -8,7 +8,7 @@ CONFIGS = Path(os.environ.get("ROB7_CONFIGS", "/rob7/configs")) / "qwen"
 MAP_FILE = CONFIGS / "map_sim.json"
 RULES_FILE = CONFIGS / "rules.txt"
 
-ACTIONS = {"reach", "teach", "wait", "cancel"}
+ACTIONS = {"reach", "teach", "wait", "cancel", "follow"}
 
 
 def parse_json(text):
@@ -39,6 +39,8 @@ def validate(cmd, map_data):
             raise ValueError("task list must not be empty")
         for task in cmd:
             validate_task(task, map_data)
+        if len(cmd) > 1 and any("target" in task for task in cmd):
+            raise ValueError("a scene-graph reach (target) must be the only task in its list")
         return cmd
     if not isinstance(cmd, dict):
         raise ValueError("output must be a task list or a standalone cancel/error object")
@@ -53,7 +55,11 @@ def validate(cmd, map_data):
         if cmd["name"] not in {"", "wait", "teach"} | {p["name"] for p in map_data}:
             raise ValueError(f"cancel name is not a known task: {cmd['name']}")
         return cmd
-    raise ValueError("only cancel and error may be standalone objects; use a list for tasks")
+    if action == "follow":
+        if set(cmd) != {"action", "enable"} or not isinstance(cmd["enable"], bool):
+            raise ValueError("follow requires only action and a true/false enable")
+        return cmd
+    raise ValueError("only cancel, follow and error may be standalone objects; use a list for tasks")
 
 
 def validate_task(cmd, map_data):
@@ -62,16 +68,19 @@ def validate_task(cmd, map_data):
     action = cmd.get("action")
     if not isinstance(action, str) or action not in ACTIONS:
         raise ValueError(f"unknown action: {action}")
-    if action == "cancel":
-        raise ValueError("cancel must be a standalone interrupt outside the task list")
+    if action in ("cancel", "follow"):
+        raise ValueError(f"{action} must be a standalone command outside the task list")
     expected_fields = {
-        "reach": {"action", "destination"},
+        "reach": {"action", "target"} if "target" in cmd else {"action", "destination"},
         "teach": {"action", "name", "descriptor", "add"},
         "wait": {"action", "duration_seconds"},
     }[action]
     if set(cmd) != expected_fields:
         raise ValueError(f"{action} requires exactly these fields: {sorted(expected_fields)}")
-    if action == "reach":
+    if action == "reach" and "target" in cmd:
+        if not isinstance(cmd["target"], str) or not cmd["target"].strip():
+            raise ValueError("reach target must be a non-empty string")
+    elif action == "reach":
         dest = cmd["destination"]
         known = [{"name": p["name"], "x": p["x"], "y": p["y"]} for p in map_data]
         if (

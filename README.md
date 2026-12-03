@@ -7,7 +7,40 @@ ROS 2 Jazzy (simulator image) and Humble (real-robot image).
 sim / robot ──► localisation + Nav2 ──► /robot/goals ◄── AI pipeline  (qwen | scene_graph)
 ```
 
-Two AI pipelines drive the same goal interface:
+The two AI pipelines now share one command path. A spoken or typed request goes to Qwen once, and the answer
+decides which part of the robot acts:
+
+```
+voice / text ──► Qwen task interpreter (qwen_voice_manager)
+                      │  validated JSON: reach · teach · wait · cancel · follow
+                      ▼
+               robot_task_handler  (the single dispatcher)
+   ┌──────────────┬──────────────┬─────────────────┬──────────────────┐
+   │ reach place  │ reach target │ teach           │ follow on / off   │
+   │ (taught map) │ (scene graph)│ add/remove spot │                   │
+   ▼              ▼              ▼                 ▼
+/robot/goals   /scene_graph/   /robot/teach    /person_follow/enable
+ → executor     navigate_       → places file   → rob7_person_follow
+ → Nav2         instruction     (map_*.json)      (Qwen3-VL picks waypoints)
+                → navigator → Nav2
+```
+
+| Request | What happens |
+|---|---|
+| "Go to the charging station" | **Reach** a taught place: its coordinates come from the places file, and the executor drives there with Nav2. |
+| "Take me to the bathroom", "find the red mug" | **Reach** a target: the text is not a taught place, so it goes to the scene-graph navigator. Qwen picks a room or object from the graph, Nav2 drives to an approach point, and a fresh sighting confirms arrival. |
+| "Remember this spot as the train station" | **Teach** records the robot's current position under that name and descriptor. The place is then available to Reach. Removing a spot works the same way. |
+| "Follow her", "stop following" | **Follow** turns the person follower on or off. When on, Qwen3-VL compares the camera frame with reference photos and sends follow waypoints to `/robot/goals`. |
+| "Stop" | **Cancel** clears the goal queue, cancels the navigator and turns following off. |
+
+Rules that keep this predictable: Follow and Cancel are standalone commands. A target Reach must be the only
+task in its list, since the navigator runs its own Nav2 goal and the queue cannot wait on it. Qwen's output is
+validated twice (in the task interpreter and again in the handler) before anything is published.
+
+Not yet merged: teach writes to the places file, not into the scene graph itself. The graph has no way to
+accept user-added places, so a taught spot is reachable by name but does not appear as a graph node.
+
+The two AI pipelines in detail:
 
 * **Qwen task pipeline**: voice or text → Qwen → validated JSON tasks → goals.
 * **Scene-graph pipeline**: the robot builds a persistent graph of rooms, objects and viewpoints while it
@@ -21,7 +54,7 @@ Architecture, subsystem details, simulator setup and handoff verification are in
 
 | Path | Contents |
 |---|---|
-| `src/` | the workspace, 20 packages (table below) |
+| `src/` | the workspace, 22 packages (table below) |
 | `tests/` | all tests, one folder per package |
 | `configs/` | non-code inputs: `sim/` robot and worlds (including `sim/hm3d/`), `maps/`, `qwen/` rules and places, `scene_graph/`, `voice/`, `real/cyclonedds.xml` |
 | `docker/` | `compose.yaml`, `sim/` (Jazzy image) and `real/` (Humble image, ROS 1 bridge, Livox bridge) |
@@ -49,6 +82,8 @@ Architecture, subsystem details, simulator setup and handoff verification are in
 | | `rob7_scene_graph` | rooms/objects/viewpoints graph, Qwen enrichment, task reasoning, navigator |
 | | `rob7_scene_graph_viewer` | live graph viewer |
 | | `rob7_sysnav_bridge` | optional SysNav input adapters (sim and real profiles) |
+| Person follow | `rob7_person_follow` | Qwen3-VL picks the follow waypoint for a person shown in reference photos; switched by `/person_follow/enable` |
+| | `rob7_person_follow_sim` | simulation-only test bench: a controllable person in Gazebo and a web page to steer it |
 
 Packages talk over plain topics: `/manager/*` (voice → handler), `/robot/*` (handler → backend),
 `/scene_graph/*` (graph ↔ navigator/viewer), `/odom`, `/lidar_points`, `/camera/*`.
@@ -147,6 +182,20 @@ Code gates around the model:
   request must be repeated.
 * **Arrival is not assumed.** The robot drives to the remembered position, then needs a fresh sighting
   before the target counts as confirmed.
+
+### Gallery: the scene graphs we built
+
+Screenshots of the offline workbench (`python -m rob7_scene_graph.workbench`), one per world. Each one
+shows the map, the rooms (coloured masks with Qwen's names), the objects (green), the robot's viewpoints
+(orange) and the room anchors (blue). The table underneath lists every node, and the right panel is
+"Ask the robot", which answers an instruction as a dry run. Only derived plots are included here; the HM3D
+scenes themselves are licensed and are not part of this repository.
+
+| World | What it shows |
+|---|---|
+| ![Apartment](docs/images/scene_graph_apt_01.png) | **`apt_01`, the apartment** (6 rooms, 313 nodes). Rooms named by Qwen: office, two bedrooms and living room, split cleanly by the room segmentation. Good for seeing how rooms, objects and viewpoints relate. |
+| ![HM3D 00805](docs/images/scene_graph_hm3d_00805.png) | **HM3D `00805`**, a 116 m² home (641 nodes). The bathroom is picked out from the fixtures inside it. The right panel shows the navigator asking which room or object to look in when the target is not in the graph. |
+| ![HM3D 00807](docs/images/scene_graph_hm3d_00807.png) | **HM3D `00807`**, a 256 m² flat (1,046 nodes). Several bedrooms, living rooms, a bathroom and a bedroom with ensuite bathroom. The right panel shows a task answer: "I can inspect the recorded refrigerator; it still needs verification", with an inspection point on the map. |
 
 ### Offline workbench
 

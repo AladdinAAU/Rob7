@@ -17,7 +17,7 @@ import rclpy
 from PIL import Image as PILImage
 from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage, Image
-from std_msgs.msg import Header, String
+from std_msgs.msg import Bool, Header, String
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from rob7_msgs.msg import CustomGoal, GoalArray
@@ -113,7 +113,8 @@ class PersonFollow(Node):
             max_range_m=8.0,    # never send a waypoint further than this from the robot (m)
             min_move_m=0.5,     # only send a new goal if the waypoint moved at least this much (m)
             image_size=512, ref_size=256,                             # longest side in px of the live frames / the reference photos
-            hfov_deg=100.0)     # horizontal field of view of the camera
+            hfov_deg=100.0,     # horizontal field of view of the camera
+            start_enabled=True)  # False: idle until a command sends true on /person_follow/enable
         for name, value in defaults.items():
             self.declare_parameter(name, value)
         p = self.get_parameter
@@ -126,6 +127,8 @@ class PersonFollow(Node):
         self.pub = self.create_publisher(GoalArray, p("goals_topic").value, 10)  # waypoints for the task executor / Nav2
         self.log = self.create_publisher(String, "/person_follow/log", 10)       # JSON of every Qwen answer, for the playground
         self.create_subscription(CompressedImage if p("compressed").value else Image, p("image_topic").value, self.on_image, 1)
+        self.enabled = p("start_enabled").value
+        self.create_subscription(Bool, "/person_follow/enable", self.on_enable, 10)
         self.tf = Buffer()
         TransformListener(self.tf, self)
 
@@ -150,6 +153,13 @@ class PersonFollow(Node):
         PILImage.frombytes("RGB", (m.width, m.height), bytes(m.data)).save(buf, "JPEG", quality=85)
         self.frame = buf.getvalue()
 
+    def on_enable(self, m) -> None:
+        """Follow on/off from the task handler; switching on forgets where the target was last seen."""
+        if m.data and not self.enabled:
+            self.sent = self.last_seen = self.leg = None
+            self.misses = 0
+        self.enabled = m.data
+
     def pose(self):
         """Robot pose (x, y, yaw) in the map frame from TF, or None while TF is not up yet."""
         p = self.get_parameter
@@ -165,7 +175,7 @@ class PersonFollow(Node):
     def tick(self) -> None:
         """Timer: if no Qwen call is running, start one on the newest frame and the robot pose at this moment."""
         robot = self.pose()
-        if self.busy.is_set() or self.frame is None or robot is None:
+        if not self.enabled or self.busy.is_set() or self.frame is None or robot is None:
             return  # frames that arrive while Qwen is thinking are simply dropped
         self.busy.set()
         # a thread, because a Qwen call takes seconds and must not block the ROS executor (TF, images)
@@ -256,6 +266,8 @@ class PersonFollow(Node):
 
         Every /robot/goals message cancels the active Nav2 goal, so a near-identical goal is not re-sent: only when the
         waypoint moved min_move_m or the heading changed by more than 0.35 rad (20 degrees). force=True skips that check."""
+        if not self.enabled:  # a Qwen call that started before "stop following" must not send a late goal
+            return
         if self.sent is not None and not force:
             turn = abs(angle_diff(yaw, self.sent[2]))
             if math.dist(point, self.sent[:2]) < self.get_parameter("min_move_m").value and turn < 0.35:

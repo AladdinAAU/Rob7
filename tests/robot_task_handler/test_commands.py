@@ -57,3 +57,22 @@ def test_mixed_tasks_preserve_execution_order():
 def test_invalid_wait_is_rejected(value):
     with pytest.raises(ValueError):
         parse_command(json.dumps([{'action': 'wait', 'duration_seconds': value}]))
+
+
+def test_scene_graph_reach_and_follow():
+    from robot_task_handler.commands import Find, Follow
+    assert parse_command(json.dumps([{'action': 'reach', 'target': 'the red mug'}])) == [Find('the red mug')]
+    assert parse_command('{"action":"follow","enable":true}') == Follow(True)
+    assert parse_command('{"action":"follow","enable":false}') == Follow(False)
+
+
+@pytest.mark.parametrize('command', [
+    [{'action': 'reach', 'target': 'the red mug'}, reach()],          # a graph reach cannot be mixed
+    [{'action': 'reach', 'target': ''}],
+    [{'action': 'reach', 'target': 'mug', 'destination': reach()['destination']}],
+    {'action': 'follow'}, {'action': 'follow', 'enable': 'yes'},
+    [{'action': 'follow', 'enable': True}],                           # follow is standalone only
+])
+def test_reject_bad_graph_reach_or_follow(command):
+    with pytest.raises(ValueError):
+        parse_command(json.dumps(command))
